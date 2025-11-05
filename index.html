@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail</title>
+    
+    <style>
+        /* --- 基本和佈局 --- */
+        :root {
+            --color-primary: #005a9e;
+            --color-secondary: #f4f7f6;
+            --color-border: #dcdfe2;
+            --color-text: #333;
+            --color-text-light: #666;
+            --color-danger: #d93025;
+            --color-safe: #1e8e3e;
+            --color-warning: #f9a825;
+            --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: #eaf0f6;
+            color: var(--color-text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* --- 主示範容器 --- */
+        #demo-container {
+            width: 1000px;
+            max-width: 100%;
+            height: 750px;
+            background: #ffffff;
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* --- 收件匣標頭 --- */
+        #inbox-header {
+            background: var(--color-primary);
+            color: white;
+            padding: 16px 24px;
+            font-size: 1.4rem;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        #inbox-header h2 {
+            margin: 0;
+            font-size: 1.4rem;
+        }
+
+        /* --- 電子郵件列表 --- */
+        #email-list {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .email-item {
+            display: grid;
+            grid-template-columns: 200px 1fr auto;
+            gap: 15px;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--color-border);
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            align-items: center;
+        }
+
+        .email-item:hover {
+            background-color: var(--color-secondary);
+        }
+
+        .email-item.read {
+            background-color: #f0f0f0;
+            font-weight: 400;
+        }
+
+        .email-item .sender {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .email-item .subject-preview {
+            overflow: hidden;
+        }
+        .email-item .subject {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
+        }
+
+        .email-item .preview {
+            color: var(--color-text-light);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.9rem;
+        }
+        
+        .email-item .timestamp {
+            color: var(--color-text-light);
+            font-size: 0.85rem;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        /* --- 釣魚郵件的特殊樣式 --- */
+        .phishing-email .sender {
+            color: var(--color-primary);
+        }
+        .phishing-email .subject {
+            color: var(--color-danger);
+            font-weight: 700;
+        }
+        .phishing-email[data-attack-type="adware"] .subject {
+            color: var(--color-warning);
+        }
+
+        /* --- 彈窗 (Modal) 和遮罩 (Overlay) 樣式 --- */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .modal-overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background: #fff;
+            padding: 24px;
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            width: 550px;
+            max-width: 90%;
+            z-index: 101;
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+        
+        .modal-overlay.visible .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-content h3 {
+            margin-top: 0;
+            color: var(--color-primary);
+        }
+
+        .modal-content p {
+            line-height: 1.6;
+        }
+
+        .modal-content .red-flag {
+            font-weight: 600;
+            color: var(--color-danger);
+        }
+        
+        .modal-content .safe-practice {
+            font-weight: 600;
+            color: var(--color-safe);
+        }
+
+        .modal-content ul {
+            padding-left: 20px;
+            background-color: #f9f9f9;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 15px;
+        }
+
+        .modal-buttons {
+            margin-top: 20px;
+            text-align: right;
+        }
+
+        button {
+            padding: 10px 18px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            font-family: var(--font-main);
+        }
+        
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--color-primary);
+            color: white;
+            margin-left: 10px;
+        }
+        .btn-primary:hover {
+            background-color: #004a80;
+        }
+
+        .btn-secondary {
+            background-color: #e0e0e0;
+            color: #333;
+        }
+        .btn-secondary:hover {
+            background-color: #c7c7c7;
+        }
+        
+        .btn-danger {
+            background-color: var(--color-danger);
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #b0261d;
+        }
+
+        /* --- 下載進度條 --- */
+        #download-progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #eee;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #ccc;
+            margin-top: 15px;
+        }
+        #download-progress-fill {
+            width: 0%;
+            height: 100%;
+            background-color: var(--color-primary);
+            transition: width 0.1s linear;
+        }
+
+        /* -------------------------------------------------
+        模擬感染效果
+        -------------------------------------------------
+        */
+
+        #simulation-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 200;
+            display: none; /* 預設隱藏 */
+            background: #fff; /* 預設背景 */
+            font-family: "Consolas", "Courier New", monospace;
+        }
+        
+        /* 每個模擬場景的通用樣式 */
+        .simulation-scene {
+            display: none; /* 預設隱藏所有場景 */
+            width: 100%;
+            height: 100%;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            box-sizing: border-box;
+            padding: 20px;
+        }
+        
+        .simulation-scene.active {
+            display: flex; /* 啟動的場景才顯示 */
+        }
+        
+        .sim-title {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+            font-family: var(--font-main);
+        }
+        
+        .sim-description {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #555;
+            font-family: var(--font-main);
+        }
+        
+        /* --- 1. 病毒 (Virus) 模擬 --- */
+        #virus-sim {
+            background-color: #f0f0f0;
+        }
+        #virus-sim .sim-title { color: var(--color-danger); }
+        #virus-file-scan {
+            width: 80%;
+            height: 400px;
+            overflow-y: scroll;
+            border: 2px solid var(--color-danger);
+            background: #111;
+            color: #eee;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        #virus-file-scan pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        #virus-file-scan .corrupted {
+            color: red;
+            font-weight: bold;
+        }
+        #virus-file-scan .safe {
+            color: limegreen;
+        }
+
+        /* --- 2. 蠕蟲 (Worm) 模擬 --- */
+        #worm-sim {
+            background-color: #e6f7ff;
+        }
+        #worm-sim .sim-title { color: #005a9e; }
+        #worm-network-map {
+            width: 80%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+        .worm-node {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            font-weight: bold;
+            font-family: var(--font-main);
+            border: 3px solid #ccc;
+            transition: all 0.5s ease;
+        }
+        .worm-node.infected {
+            background-color: var(--color-danger);
+            color: white;
+            border-color: #b0261d;
+            transform: scale(1.1);
+            animation: pulse 1s infinite;
+        }
+        .worm-node.source {
+            background-color: var(--color-safe);
+            color: white;
+        }
+        .worm-arrow {
+            font-size: 3rem;
+            color: #aaa;
+            opacity: 0;
+            transition: opacity 0.5s 0.5s ease;
+        }
+        .worm-node.infected ~ .worm-arrow {
+            opacity: 1;
+        }
+
+        /* --- 3. 木馬 (Trojan) 模擬 --- */
+        #trojan-sim {
+            background-color: #333;
+            color: white;
+        }
+        #trojan-sim .sim-title { color: #f9a825; }
+        #trojan-backdoor {
+            border: 3px dashed #f9a825;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        #trojan-backdoor-icon {
+            font-size: 5rem;
+            color: #f9a825;
+            animation: flicker 1.5s infinite alternate;
+        }
+        
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* --- 4. 間諜軟體 (Spyware) 模擬 --- */
+        #spyware-sim {
+            background-color: #f5f5f5;
+        }
+        #spyware-sim .sim-title { color: #555; }
+        #spyware-container {
+            width: 80%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .spyware-box {
+            border: 2px solid #ccc;
+            border-radius: 5px;
+            padding: 15px;
+        }
+        .spyware-box h4 {
+            margin-top: 0;
+            font-family: var(--font-main);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        #spyware-cam {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #111;
+            color: white;
+            height: 200px;
+        }
+        #spyware-cam-light {
+            width: 20px;
+            height: 20px;
+            background-color: limegreen;
+            border-radius: 50%;
+            margin-bottom: 15px;
+            box-shadow: 0 0 15px limegreen;
+            animation: pulse 1s infinite;
+        }
+        #spyware-keylogger {
+            height: 200px;
+            overflow-y: scroll;
+            background: #222;
+            color: #eee;
+        }
+        #spyware-keylogger pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        /* --- 5. 勒索軟體 (Ransomware) 模擬 --- */
+        #ransomware-sim {
+            background: #000;
+            color: red;
+        }
+        #ransomware-content {
+            border: 4px solid red;
+            padding: 40px;
+            text-align: center;
+            animation: pulse 1s infinite;
+        }
+        #ransomware-sim .sim-title {
+            color: red;
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+        #ransomware-timer {
+            font-size: 2rem;
+            color: yellow;
+            margin: 20px 0;
+        }
+        #ransomware-btc {
+            font-size: 0.9rem;
+            color: #eee;
+            word-break: break-all;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 10px red; }
+            50% { transform: scale(1.02); box-shadow: 0 0 20px red; }
+            100% { transform: scale(1); box-shadow: 0 0 10px red; }
+        }
+
+        /* --- 6. 廣告軟體 (Adware) 模擬 --- */
+        #adware-sim {
+            background: #eee;
+            overflow: hidden; /* 確保彈窗不會超出範圍 */
+            position: relative; /* 為了彈窗定位 */
+        }
+        #adware-sim .sim-title { color: #005a9e; }
+        .adware-popup {
+            position: absolute;
+            width: 250px;
+            background: white;
+            border: 2px solid;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            border-radius: 5px;
+            z-index: 210;
+            animation: zoomIn 0.3s ease-out;
+        }
+        .adware-header {
+            padding: 5px 10px;
+            font-weight: bold;
+            font-family: var(--font-main);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .adware-header .close {
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: #999;
+        }
+        .adware-content {
+            padding: 15px;
+            text-align: center;
+            font-family: var(--font-main);
+            font-size: 0.9rem;
+        }
+        
+        @keyframes zoomIn {
+            from { transform: scale(0.3); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="demo-container">
+
+        <div id="inbox-header">
+            <h2>🔒 我的安全郵箱</h2>
+            <button class="btn-secondary" id="help-btn">這是什麼？</button>
+        </div>
+
+        <div id="email-list">
+            
+            <div class="email-item phishing-email" data-attack-type="virus">
+                <span class="sender">(A) 表哥 阿明</span>
+                <div class="subject-preview">
+                    <span class="subject">Fwd: 我們的家庭相簿！</span>
+                    <span class="preview">快看！這些照片太好笑了...</span>
+                </div>
+                <span class="timestamp">9:15 AM</span>
+            </div>
+
+            <div class="email-item phishing-email" data-attack-type="worm">
+                <span class="sender">(B) LinkUp (社交媒體)</span>
+                <div class="subject-preview">
+                    <span class="subject">你絕對不敢相信這支影片！</span>
+                    <span class="preview">你的朋友 標記 了你。點此觀看...</span>
+                </div>
+                <span class="timestamp">10:02 AM</span>
+            </div>
+
+            <div class="email-item safe-email">
+                <span class="sender">媽媽</span>
+                <div class="subject-preview">
+                    <span class="subject">這週末回家吃飯嗎？</span>
+                    <span class="preview">我燉了雞湯，記得早點回來...</span>
+                </div>
+                <span class="timestamp">11:30 AM</span>
+            </div>
+
+            <div class="email-item phishing-email" data-attack-type="trojan">
+                <span class="sender">(C) AccPro 財務軟體</span>
+                <div class="subject-preview">
+                    <span class="subject">您的發票 #INV-88321</span>
+                    <span class="preview">感謝您的購買。請下載附件中的發票...</span>
+                </div>
+                <span class="timestamp">1:24 PM</span>
+            </div>
+
+            <div class="email-item phishing-email" data-attack-type="spyware">
+                <span class="sender">(D) PC-Cleaner Pro</span>
+                <div class="subject-preview">
+                    <span class="subject">免費電腦效能掃描</span>
+                    <span class="preview">您的電腦可能正處於風險中！立即下載免費掃描工具...</span>
+                </div>
+                <span class="timestamp">2:05 PM</span>
+            </div>
+
+            <div class="email-item phishing-email" data-attack-type="ransomware">
+                <span class="sender">(E) 安全支付銀行</span>
+                <div class="subject-preview">
+                    <span class="subject">緊急：您的帳戶已被鎖定</span>
+                    <span class="preview">偵測到可疑活動。請立即驗證您的身份...</span>
+                </div>
+                <span class="timestamp">3:11 PM</span>
+            </div>
+
+            <div class="email-item safe-email read">
+                <span class="sender">線上商城</span>
+                <div class="subject-preview">
+                    <span class="subject">您的訂單 #123-456 已出貨</span>
+                    <span class="preview">您的包裹正在路上！點此追蹤...</span>
+                </div>
+                <span class="timestamp">昨天</span>
+            </div>
+
+            <div class="email-item phishing-email" data-attack-type="adware">
+                <span class="sender">(F) 幸運抽獎中心</span>
+                <div class="subject-preview">
+                    <span class="subject">恭喜！您中獎了！</span>
+                    <span class="preview">您是我們的第 1,000,000 位訪客！點此領取您的免費獎品...</span>
+                </div>
+                <span class="timestamp">2 天前</span>
+            </div>
+
+        </div>
+
+        <div id="welcome-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h3>🎓 歡迎來到Lingnan Secondary School Gmail！</h3>
+                <div class="modal-buttons">
+                    <button class="btn-primary" data-close="welcome-modal">我明白了，開始吧！</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="safe-email-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h3>👍 這封郵件看起來很安全！</h3>
+                <p>這封郵件似乎來自已知的聯絡人或合法的服務。它沒有釣魚郵件常見的危險訊號。</p>
+                <p>在現實世界中，您仍應保持謹慎，但這並不是我們在此示範中要找的可疑郵件。</p>
+                <div class="modal-buttons">
+                    <button class="btn-primary" data-close="safe-email-modal">返回</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="phishing-click-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h3 id="phishing-modal-title">等等！您確定嗎？</h3>
+                <p id="phishing-modal-description">這封郵件有一些可疑的跡象...</p>
+                <ul id="phishing-modal-red-flags">
+                    </ul>
+                <p></p>
+                <div class="modal-buttons">
+                    <button class="btn-secondary" data-close="phishing-click-modal">我還是回去好了</button>
+                    <button class="btn-danger" id="proceed-with-attack">查看</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="download-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h3>下載中...</h3>
+                <p>該郵件的連結/附件誘騙瀏覽器下載了一個檔案：</p>
+                <p><code id="fake-download-filename"></code></p>
+                <p></p>
+                <div id="download-progress-bar">
+                    <div id="download-progress-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="simulation-overlay">
+
+            <div id="virus-sim" class="simulation-scene">
+                <h2 class="sim-title">🚫 感染 🚫</h2>
+                <p class="sim-description">正在「感染」並「損毀」您的檔案...</p>
+                <div id="virus-file-scan">
+                    <pre id="virus-scan-output">啟動 Virus.exe...
+掃描 C:/Users/Demo/ 
+</pre>
+                </div>
+            </div>
+
+            <div id="worm-sim" class="simulation-scene">
+                <h2 class="sim-title">🔄 傳播 🔄</h2>
+                <p class="sim-description">正在利用您的網路「自行傳播」到您的聯絡人...</p>
+                <div id="worm-network-map">
+                    <div class="worm-node" id="worm-node-1">朋友 Alex</div>
+                    <span class="worm-arrow">➡️</span>
+                    <div class="worm-node source" id="worm-node-you">您 (已感染)</div>
+                    <span class="worm-arrow">➡️</span>
+                    <div class="worm-node" id="worm-node-2">同學 Billy</div>
+                </div>
+            </div>
+
+            <div id="trojan-sim" class="simulation-scene">
+                <h2 class="sim-title"> Trojan </h2>
+                <p class="sim-description">程式已安裝，打開後門」...</p>
+                <div id="trojan-backdoor">
+                    <div id="trojan-backdoor-icon">🚪</div>
+                    <h3>後門已開啟</h3>
+                    <p>系統已連線...</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                    <p>ping https://www.lingnan.edu.hk</p>
+                </div>
+            </div>
+
+            <div id="spyware-sim" class="simulation-scene">
+                <h2 class="sim-title">👀  👀</h2>
+                <p class="sim-description">正在暗中監視您的活動...</p>
+                <div id="spyware-container">
+                    <div class="spyware-box">
+                        <h4>攝影機</h4>
+                        <div id="spyware-cam">
+                            <div id="spyware-cam-light"></div>
+                            <p></p>
+                        </div>
+                    </div>
+                    <div class="spyware-box">
+                        <h4>鍵盤</h4>
+                        <div id="spyware-keylogger">
+                            <pre id="spyware-keylog-output">...
+[Key] u
+[Key] s
+[Key] e
+[Key] r
+[Key] n
+[Key] a
+[Key] m
+[Key] e
+[Shift]
+[Key] P
+[Key] a
+[Key] s
+[Key] s
+[Key] w
+[Key] o
+[Key] r
+[Key] d
+[Key] 1
+[Key] 2
+[Key] 3
+[Key] !
+[Enter]
+</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="ransomware-sim" class="simulation-scene">
+                <div id="ransomware-content">
+                    <h2 class="sim-title">🔒 您的檔案已被「加密」！🔒</h2>
+                    <p></p>
+                    <p>付款將在... </p>
+                    <div id="ransomware-timer">10:00</div>
+                    <p>支付 0.5 比特幣到：</p>
+                    <code id="ransomware-btc">1FakeAddressAbc123DeFGHiJkLmNoPqRsTuVwXyZ</code>
+                </div>
+            </div>
+
+            <div id="adware-sim" class="simulation-scene">
+                <h2 class="sim-title">💥  💥</h2>
+                <p class="sim-description">您的螢幕被煩人的「彈出式廣告」佔據了...</p>
+                </div>
+        </div>
+
+        <div id="summary-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h3 id="summary-modal-title"></h3>
+                <p></p>
+                
+                <h4></h4>
+                <p id="summary-modal-what-happened">...</p>
+                
+                <h4></h4>
+                <p id="summary-modal-real-risk">...</p>
+
+                <h4></h4>
+                <ul>
+                    
+                </ul>
+                <div class="modal-buttons">
+                    <button class="btn-primary" id="reset-demo">重設</button>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+
+    <script>
+        // 等待文檔完全加載後再運行腳本
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- 元素選擇器 ---
+            const allModals = document.querySelectorAll('.modal-overlay');
+            const helpBtn = document.getElementById('help-btn');
+            const welcomeModal = document.getElementById('welcome-modal');
+            const safeEmailModal = document.getElementById('safe-email-modal');
+            const phishingClickModal = document.getElementById('phishing-click-modal');
+            const proceedBtn = document.getElementById('proceed-with-attack');
+            const downloadModal = document.getElementById('download-modal');
+            const simulationOverlay = document.getElementById('simulation-overlay');
+            const summaryModal = document.getElementById('summary-modal');
+            const resetBtn = document.getElementById('reset-demo');
+
+            // --- 全局狀態變數 ---
+            let currentAttackType = null;
+            let activeIntervals = []; // 存儲所有 setInverval 的 ID，以便清除
+
+            // --- 資料：郵件和摘要的動態內容 ---
+
+            // 釣魚郵件的資料
+            const phishingEmailData = {
+                'virus': {
+                    title: "您確定要打開這個附件嗎？",
+                    description: "",
+                    red_flags: [
+                    ],
+                    filename: "Family_Album.exe.zip"
+                },
+                'worm': {
+                    title: "您確定要點擊這個連結嗎？",
+                    description: "",
+                    red_flags: [
+                    ],
+                    filename: "watch_video.html"
+                },
+                'trojan': {
+                    title: "您確定要下載這張發票嗎？",
+                    description: "",
+                    red_flags: [
+                    ],
+                    filename: "Invoice_88321.js.zip"
+                },
+                'spyware': {
+                    title: "您確定要下載這個工具嗎？",
+                    description: "",
+                    red_flags: [
+                    ],
+                    filename: "Free_PC_Scan.exe"
+                },
+                'ransomware': {
+                    title: "您確定要「驗證」您的帳戶嗎？",
+                    description: "",
+                    red_flags: [
+                    ],
+                    filename: "Account_Verification.html"
+                },
+                'adware': {
+                    title: "您確定要「領取」獎品嗎？",
+                    description: "",
+                    red_flags: [
+                    ],
+                    filename: "Claim_Prize.exe"
+                }
+            };
+            
+            // 摘要彈窗的資料
+            const summaryData = {
+                'virus': {
+                    title: "模擬結束",
+                    what_happened: "",
+                    real_risk: ""
+                },
+                'worm': {
+                    title: "",
+                    what_happened: "",
+                    real_risk: ""
+                },
+                'trojan': {
+                    title: "",
+                    what_happened: "",
+                    real_risk: ""
+                },
+                'spyware': {
+                    title: "",
+                    what_happened: "",
+                    real_risk: ""
+                },
+                'ransomware': {
+                    title: "",
+                    what_happened: "",
+                    real_risk: ""
+                },
+                'adware': {
+                    title: "",
+                    what_happened: "",
+                    real_risk: ""
+                }
+            };
+
+            // --- 輔助函數 ---
+
+            /**
+             * 根據 ID 顯示彈窗。
+             * @param {string} modalId - 要顯示的 modal-overlay 的 ID。
+             */
+            function showModal(modalId) {
+                const modal = document.getElementById(modalId);
+                if (modal) {
+                    modal.classList.add('visible');
+                }
+            }
+
+            /**
+             * 隱藏所有可見的彈窗。
+             */
+            function hideAllModals() {
+                allModals.forEach(modal => {
+                    modal.classList.remove('visible');
+                });
+            }
+            
+            /**
+             * 清除所有儲存的 interval
+             */
+            function clearAllIntervals() {
+                activeIntervals.forEach(intervalId => clearInterval(intervalId));
+                activeIntervals = []; // 清空陣列
+            }
+            
+            /**
+             * 註冊一個 interval ID
+             * @param {number} intervalId - setInterval 返回的 ID
+             */
+            function registerInterval(intervalId) {
+                activeIntervals.push(intervalId);
+            }
+
+            // --- 核心模擬函數 ---
+            
+            /**
+             * 填充並顯示釣魚確認彈窗
+             * @param {string} attackType - 攻擊類型 (e.g., 'virus', 'worm')
+             */
+            function showPhishingConfirmation(attackType) {
+                currentAttackType = attackType; // 設置當前攻擊類型
+                const data = phishingEmailData[attackType];
+                
+                if (!data) return;
+
+                document.getElementById('phishing-modal-title').textContent = data.title;
+                document.getElementById('phishing-modal-description').textContent = data.description;
+                
+                const redFlagsList = document.getElementById('phishing-modal-red-flags');
+                redFlagsList.innerHTML = ''; // 清空舊的標記
+                data.red_flags.forEach(flag => {
+                    redFlagsList.innerHTML += `<li>${flag}</li>`;
+                });
+                
+                document.getElementById('fake-download-filename').textContent = data.filename;
+                
+                showModal('phishing-click-modal');
+            }
+
+            /**
+             * 開始完整的 釣魚 -> 下載 -> 感染 序列
+             */
+            function startPhishingSequence() {
+                // 1. 隱藏確認彈窗
+                hideAllModals();
+                
+                // 2. 顯示假的下載彈窗
+                showModal('download-modal');
+                
+                // 3. 動畫化進度條
+                const progressBarFill = document.getElementById('download-progress-fill');
+                progressBarFill.style.width = '0%';
+                let progress = 0;
+                
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 20; // 模擬不均勻的下載速度
+                    if (progress > 100) {
+                        progress = 100;
+                    }
+                    progressBarFill.style.width = progress + '%';
+
+                    // 4. 當 "下載" 完成時...
+                    if (progress === 100) {
+                        clearInterval(progressInterval);
+                        
+                        // 5. 隱藏下載彈窗並開始感染模擬
+                        setTimeout(() => {
+                            hideAllModals();
+                            startInfectionSimulation(currentAttackType);
+                        }, 500); // 下載完成後等待 0.5 秒
+                    }
+                }, 150); // 每 150 毫秒更新一次進度
+                
+                registerInterval(progressInterval);
+            }
+
+            /**
+             * 運行特定類型的「感染」視覺效果
+             * @param {string} attackType - 攻擊類型
+             */
+            function startInfectionSimulation(attackType) {
+                // 1. 顯示主模擬遮罩
+                simulationOverlay.style.display = 'block';
+                
+                // 2. 隱藏所有場景
+                document.querySelectorAll('.simulation-scene').forEach(scene => {
+                    scene.classList.remove('active');
+                });
+                
+                // 3. 顯示對應的場景
+                const activeScene = document.getElementById(`${attackType}-sim`);
+                if (activeScene) {
+                    activeScene.classList.add('active');
+                }
+
+                // 4. 根據類型啟動特定的 JS 動畫
+                switch (attackType) {
+                    case 'virus':
+                        runVirusSimulation();
+                        break;
+                    case 'worm':
+                        runWormSimulation();
+                        break;
+                    case 'trojan':
+                        // 木馬模擬主要是靜態的，不需要額外 JS
+                        break;
+                    case 'spyware':
+                        runSpywareSimulation();
+                        break;
+                    case 'ransomware':
+                        runRansomwareSimulation();
+                        break;
+                    case 'adware':
+                        runAdwareSimulation();
+                        break;
+                }
+
+                // 5. 在 12 秒後顯示最終摘要
+                const summaryTimeout = setTimeout(() => {
+                    showSummary(attackType);
+                }, 30000); // 讓模擬運行 30 秒
+            }
+
+            /**
+             * 顯示最終的教育性摘要
+             * @param {string} attackType - 攻擊類型
+             */
+            function showSummary(attackType) {
+                clearAllIntervals(); // 停止所有正在運行的模擬 (如廣告、計時器)
+                
+                // 1. 隱藏所有模擬效果
+                simulationOverlay.style.display = 'none';
+                
+                // 2. 重設廣告軟體彈窗 (如果有的話)
+                const adwareSim = document.getElementById('adware-sim');
+                adwareSim.querySelectorAll('.adware-popup').forEach(popup => popup.remove());
+
+                // 3. 填充摘要內容
+                const data = summaryData[attackType];
+                if (data) {
+                    document.getElementById('summary-modal-title').textContent = data.title;
+                    document.getElementById('summary-modal-what-happened').textContent = data.what_happened;
+                    document.getElementById('summary-modal-real-risk').textContent = data.real_risk;
+                }
+                
+                // 4. 顯示摘要彈窗
+                showModal('summary-modal');
+            }
+            
+            /**
+             * 重設整個示範到初始狀態
+             */
+            function resetDemo() {
+                hideAllModals();
+                clearAllIntervals();
+
+                // 隱藏並重設模擬遮罩
+                simulationOverlay.style.display = 'none';
+                document.querySelectorAll('.simulation-scene').forEach(scene => {
+                    scene.classList.remove('active');
+                });
+                
+                // 手動重設每個模擬的特定內容
+                // Virus
+                document.getElementById('virus-scan-output').innerHTML = '啟動 Virus.exe...<br>掃描 C:/Users/Demo/ <br>';
+                // Worm
+                document.getElementById('worm-node-1').classList.remove('infected');
+                document.getElementById('worm-node-2').classList.remove('infected');
+                // Spyware
+                document.getElementById('spyware-keylog-output').innerHTML = '...\n';
+                // Ransomware
+                document.getElementById('ransomware-timer').textContent = "10:00";
+                // Adware
+                document.getElementById('adware-sim').querySelectorAll('.adware-popup').forEach(popup => popup.remove());
+
+                // 顯示歡迎彈窗
+                showModal('welcome-modal');
+            }
+
+            // --- 特定模擬的運行函數 ---
+            
+            function runVirusSimulation() {
+                const output = document.getElementById('virus-scan-output');
+                const fakeFiles = [
+                    'Documents/budget.xlsx ... <span class="safe">OK</span>',
+                    'Documents/resume.docx ... <span class="safe">OK</span>',
+                    'Photos/vacation.jpg ... <span class="safe">OK</span>',
+                    'System/kernel32.dll ... <span class="corrupted">INFECTED!</span>',
+                    'Program.exe ... <span class="corrupted">CORRUPTED!</span>',
+                    'Photos/family.png ... <span class="safe">OK</span>',
+                    'Music/song.mp3 ... <span class="safe">OK</span>',
+                    'System/user32.dll ... <span class="corrupted">INFECTED!</span>',
+                    'temp/install.log ... <span class="safe">OK</span>',
+                    'calc.exe ... <span class="corrupted">CORRUPTED!</span>'
+                ];
+                let index = 0;
+                const interval = setInterval(() => {
+                    if (index < fakeFiles.length) {
+                        output.innerHTML += fakeFiles[index] + '\n';
+                        output.parentElement.scrollTop = output.parentElement.scrollHeight;
+                        index++;
+                    } else {
+                        clearInterval(interval);
+                    }
+                }, 800);
+                registerInterval(interval);
+            }
+            
+            function runWormSimulation() {
+                setTimeout(() => {
+                    document.getElementById('worm-node-1').classList.add('infected');
+                }, 2000);
+                setTimeout(() => {
+                    document.getElementById('worm-node-2').classList.add('infected');
+                }, 4000);
+            }
+            
+            function runSpywareSimulation() {
+                const output = document.getElementById('spyware-keylog-output');
+                const fakeKeys = " mybank_login[Enter]user: demo_user[Enter]pass: MyP@ssw0rd!123[Enter][Access Denied][Enter]... social_media_login[Enter]user: test@email.com[Enter]pass: password123[Enter]";
+                let index = 0;
+                
+                const interval = setInterval(() => {
+                    if (index < fakeKeys.length) {
+                        output.innerHTML += fakeKeys[index];
+                        output.parentElement.scrollTop = output.parentElement.scrollHeight;
+                        index++;
+                    } else {
+                        clearInterval(interval);
+                    }
+                }, 100);
+                registerInterval(interval);
+            }
+
+            function runRansomwareSimulation() {
+                let timeLeft = 600; // 10 分鐘
+                const timerEl = document.getElementById('ransomware-timer');
+                
+                const interval = setInterval(() => {
+                    timeLeft--;
+                    if (timeLeft <= 0) {
+                        clearInterval(interval);
+                        timerEl.textContent = "00:00";
+                        return;
+                    }
+                    const minutes = Math.floor(timeLeft / 60);
+                    const seconds = timeLeft % 60;
+                    timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+                registerInterval(interval);
+            }
+            
+            function runAdwareSimulation() {
+                const container = document.getElementById('adware-sim');
+                const ads = [
+                    { title: "您中獎了!", body: "點此領取您的 1,000,000 元！", color: "green" },
+                    { title: "單身人士在您附近!", body: "立即尋找您的真愛！", color: "red" },
+                    { title: "電腦速度太慢?", body: "下載 PC Optimizer Pro 立即加速！", color: "blue" },
+                    { title: "免費 VPN!", body: "100% 免費且安全的 VPN 服務。", color: "orange" }
+                ];
+                
+                let adCount = 0;
+                const interval = setInterval(() => {
+                    if (adCount >= 10) { // 限制彈窗數量
+                        clearInterval(interval);
+                        return;
+                    }
+                    
+                    const ad = ads[Math.floor(Math.random() * ads.length)];
+                    const popup = document.createElement('div');
+                    popup.className = 'adware-popup';
+                    
+                    // 隨機定位 (在容器範圍內)
+                    const containerRect = container.getBoundingClientRect();
+                    const popupWidth = 250;
+                    const popupHeight = 150; // 估計高度
+                    
+                    popup.style.left = `${Math.random() * (containerRect.width - popupWidth)}px`;
+                    popup.style.top = `${Math.random() * (containerRect.height - popupHeight - 80) + 80}px`; // 避開標題
+                    
+                    popup.innerHTML = `
+                        <div class="adware-header" style="background-color: ${ad.color}; color: white;">
+                            <span>${ad.title}</span>
+                            <span class="close" onclick="this.parentElement.parentElement.remove()">X</span>
+                        </div>
+                        <div class="adware-content">
+                            <p>${ad.body}</p>
+                            <button style="background-color: ${ad.color}; color: white;">立即點擊!</button>
+                        </div>
+                    `;
+                    container.appendChild(popup);
+                    adCount++;
+                    
+                }, 1000); // 每秒一個新廣告
+                registerInterval(interval);
+            }
+
+
+            // --- 事件監聽器設置 ---
+
+            // 顯示歡迎彈窗 (頁面加載時)
+            showModal('welcome-modal');
+
+            // 幫助按鈕
+            helpBtn.addEventListener('click', () => {
+                showModal('welcome-modal');
+            });
+
+            // 通用的 "關閉" 按鈕監聽器
+            document.querySelectorAll('[data-close]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const modalIdToClose = button.getAttribute('data-close');
+                    const modal = document.getElementById(modalIdToClose);
+                    if (modal) {
+                        modal.classList.remove('visible');
+                    }
+                });
+            });
+
+            // 監聽所有安全的郵件
+            document.querySelectorAll('.safe-email').forEach(email => {
+                email.addEventListener('click', () => {
+                    showModal('safe-email-modal');
+                });
+            });
+
+            // 監聽所有釣魚郵件
+            document.querySelectorAll('.phishing-email').forEach(email => {
+                email.addEventListener('click', () => {
+                    const attackType = email.getAttribute('data-attack-type');
+                    showPhishingConfirmation(attackType);
+                });
+            });
+            
+            // 監聽確認彈窗中的 "繼續攻擊" 按鈕
+            proceedBtn.addEventListener('click', () => {
+                startPhishingSequence();
+            });
+
+            // 監聽 "重設示範" 按鈕
+            resetBtn.addEventListener('click', resetDemo);
+
+        });
+    </script>
+
+</body>
+</html>
